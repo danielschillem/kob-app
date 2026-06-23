@@ -366,9 +366,9 @@ ENABLE_HTTPS=false                                   # For dev
 ### Frontend Expects Routes Not Fully Implemented
 | Endpoint | Expected | Status | Issue |
 |---|---|---|---|
-| GET /v1/boutiques?all=true | Full list | Partial | Dashboard needs all boutiques |
-| GET /v1/producteurs?all=true | Full list | Exists | Missing pagination options |
-| GET /v1/utilisateurs?all=true | Full list | Exists | Needs admin check |
+| GET //boutiques?all=true | Full list | Partial | Dashboard needs all boutiques |
+| GET /producteurs?all=true | Full list | Exists | Missing pagination options |
+| GET /utilisateurs?all=true | Full list | Exists | Needs admin check |
 | POST /auth/check-boutique | Auth flow | Exists | Unclear use case |
 | POST /auth/register-producteur | Admin only | Exists | Should be POST /auth/register with role |
 

@@ -26,7 +26,7 @@ export default function Notifications() {
 
     const loadUsers = async () => {
         try {
-            const { data } = await api.get('/v1/utilisateurs?all=true');
+            const { data } = await api.get('/utilisateurs?all=true');
             setUsers(data.data || data || []);
         } catch (err) {
             console.error(err);

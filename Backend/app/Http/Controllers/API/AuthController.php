@@ -26,49 +26,39 @@ class AuthController extends Controller
                 'role' => 'required|in:client,producteur'
             ]);
 
-            $role = $request->role;
-            $motDePasse = $request->mot_de_passe;
-
-            // IMPORTANT: pas d’admin auto basé sur l’email.
-            // La création d’admins doit être faite via seeder/commande admin sécurisé.
-
-
             $utilisateur = Utilisateur::create([
                 'nom' => $request->nom,
                 'email' => $request->email,
                 'telephone' => $request->telephone,
-                'mot_de_passe' => Hash::make($motDePasse),
-                'role' => $role
+                'mot_de_passe' => Hash::make($request->mot_de_passe),
+                'role' => $request->role
             ]);
 
             // CLIENT
-            if ($role === 'client') {
+            if ($request->role === 'client') {
                 $utilisateur->client()->create([
                     'adresse' => $request->input('adresse', '')
                 ]);
             }
 
-            // PRODUCTEUR + BOUTIQUE
-            // Important : le front fait ensuite un `check-boutique` => il faut que `boutique_id` soit bien rempli.
-            if ($role === 'producteur') {
-                // Optionnel mais recommandé : exiger le code boutique ici pour éviter les comptes “producteur” incomplets.
-                $request->validate([
-                    'code_boutique' => 'required'
-                ]);
+            // 🔥 PRODUCTEUR (toujours créé même sans boutique)
+            if ($request->role === 'producteur') {
 
-                $boutique = Boutique::where('code_unique', $request->code_boutique)->first();
-
-                if (!$boutique) {
-                    return response()->json([
-                        'message' => 'Code boutique invalide'
-                    ], 422);
-                }
-
-                $utilisateur->producteur()->create([
-                    'boutique_id' => $boutique->id,
+                $data = [
+                    'boutique_id' => null,
                     'type_culture' => $request->input('type_culture', ''),
                     'localisation' => $request->input('localisation', '')
-                ]);
+                ];
+
+                // 👉 si code boutique fourni, on lie
+                if ($request->filled('code_boutique')) {
+                    $boutique = Boutique::where('code_unique', $request->code_boutique)->first();
+                    if ($boutique) {
+                        $data['boutique_id'] = $boutique->id;
+                    }
+                }
+
+                $utilisateur->producteur()->create($data);
             }
 
             $utilisateur->load('client', 'producteur');
@@ -89,29 +79,6 @@ class AuthController extends Controller
     }
 
     /**
-     * Resolve role by email (admin vs producteur)
-     * Body: { email: string }
-     */
-    public function resolveRole(Request $request)
-    {
-        $request->validate([
-            'email' => 'required|email'
-        ]);
-
-        $utilisateur = Utilisateur::where('email', $request->email)->first();
-
-        if (!$utilisateur) {
-            return response()->json([
-                'role' => 'none'
-            ], 404);
-        }
-
-        return response()->json([
-            'role' => $utilisateur->role
-        ], 200);
-    }
-
-    /**
      * LOGIN
      */
     public function login(Request $request)
@@ -121,7 +88,6 @@ class AuthController extends Controller
             'mot_de_passe' => 'required|string'
         ]);
 
-
         $utilisateur = Utilisateur::where('email', $request->email)->first();
 
         if (!$utilisateur) {
@@ -130,6 +96,15 @@ class AuthController extends Controller
 
         if (!Hash::check($request->mot_de_passe, $utilisateur->mot_de_passe)) {
             return response()->json(['message' => 'Mot de passe incorrect'], 401);
+        }
+
+        // 🔥 AUTO FIX : si producteur n'existe pas → on le crée
+        if ($utilisateur->role === 'producteur' && !$utilisateur->producteur) {
+            $utilisateur->producteur()->create([
+                'boutique_id' => null,
+                'type_culture' => '',
+                'localisation' => ''
+            ]);
         }
 
         $utilisateur->load('client', 'producteur');
@@ -142,117 +117,123 @@ class AuthController extends Controller
     }
 
     /**
-     * REGISTER PRODUCTEUR + BOUTIQUE (IMPORTANT)
+     * REGISTER PRODUCTEUR AVEC BOUTIQUE
      */
-   public function registerProducteur(Request $request)
-{
-    $request->validate([
-        'nom' => 'required',
-        'email' => 'required|email|unique:utilisateurs',
-        'password' => 'required|min:6',
-        'code_boutique' => 'required'
-    ]);
+    public function registerProducteur(Request $request)
+    {
+        $request->validate([
+            'nom' => 'required',
+            'email' => 'required|email|unique:utilisateurs',
+            'password' => 'required|min:6',
+            'code_boutique' => 'required'
+        ]);
 
-    $boutique = Boutique::where('code_unique', $request->code_boutique)->first();
+        $boutique = Boutique::where('code_unique', $request->code_boutique)->first();
 
-    if (!$boutique) {
+        if (!$boutique) {
+            return response()->json([
+                'message' => 'Code boutique invalide'
+            ], 422);
+        }
+
+        $user = Utilisateur::create([
+            'nom' => $request->nom,
+            'email' => $request->email,
+            'mot_de_passe' => Hash::make($request->password),
+            'role' => 'producteur'
+        ]);
+
+        $producteur = Producteur::create([
+            'utilisateur_id' => $user->id,
+            'boutique_id' => $boutique->id,
+            'type_culture' => '',
+            'localisation' => ''
+        ]);
+
+        $user->load('producteur');
+
         return response()->json([
-            'message' => 'Code boutique invalide'
-        ], 422);
+            'utilisateur' => $this->formatUser($user),
+            'producteur' => $producteur,
+            'boutique' => $boutique
+        ], 201);
     }
 
-    $user = Utilisateur::create([
-        'nom' => $request->nom,
-        'email' => $request->email,
-        'mot_de_passe' => Hash::make($request->password),
-        'role' => 'producteur'
-    ]);
-
-    $producteur = Producteur::create([
-        'utilisateur_id' => $user->id,
-        'boutique_id' => $boutique->id,
-        'type_culture' => '',
-        'localisation' => ''
-    ]);
-
-    return response()->json([
-        'user' => $user,
-        'producteur' => $producteur,
-        'boutique' => $boutique
-    ], 201);
-}
-    /*CHECK BOUTIQUE
+    /**
+     * CHECK BOUTIQUE
      */
-   public function checkBoutique(Request $request)
-{
-    $request->validate([
-        'user_id' => 'required|exists:utilisateurs,id',
-        'code_boutique' => 'required'
-    ]);
+    public function checkBoutique(Request $request)
+    {
+        $request->validate([
+            'user_id' => 'required|exists:utilisateurs,id',
+            'code_boutique' => 'required'
+        ]);
 
-    $user = Utilisateur::with('producteur.boutique')->find($request->user_id);
+        $user = Utilisateur::with('producteur.boutique')->find($request->user_id);
 
-    if (!$user || !$user->producteur) {
+        if (!$user || !$user->producteur) {
+            return response()->json([
+                'message' => 'Utilisateur non producteur'
+            ], 400);
+        }
+
+        if (!$user->producteur->boutique) {
+            return response()->json([
+                'message' => 'Aucune boutique liée à ce producteur'
+            ], 400);
+        }
+
+        if ($user->producteur->boutique->code_unique !== $request->code_boutique) {
+            return response()->json([
+                'message' => 'Code incorrect'
+            ], 403);
+        }
+
         return response()->json([
-            'message' => 'Utilisateur non producteur'
-        ], 400);
+            'message' => 'OK'
+        ]);
     }
 
-    if (!$user->producteur->boutique) {
-        return response()->json([
-            'message' => 'Aucune boutique liée à ce producteur'
-        ], 400);
-    }
-
-    if ($user->producteur->boutique->code_unique !== $request->code_boutique) {
-        return response()->json([
-            'message' => 'Code incorrect'
-        ], 403);
-    }
-
-    return response()->json([
-        'message' => 'OK'
-    ]);
-}
-
-    /*
-     ME (pour /api/auth/me)
+    /**
+     * ME
      */
     public function me(Request $request)
     {
         return response()->json([
-            'utilisateur' => $this->formatUser($request->user())
+            'utilisateur' => $this->formatUser($request->user()->load('client', 'producteur'))
         ]);
     }
 
-    /*
-      LOGOUT (pour /api/auth/logout)
+    /**
+     * LOGOUT
      */
     public function logout(Request $request)
     {
-        // invalide tous les tokens de l’utilisateur courant
         $request->user()?->tokens()?->delete();
 
         return response()->json(['message' => 'Déconnexion réussie']);
     }
 
-    /*REFRESH TOKEN (pour /api/auth/refresh)
+    /**
+     * REFRESH TOKEN
      */
     public function refreshToken(Request $request)
     {
-        $token = $request->user()->createToken('auth_token')->plainTextToken;
+        $user = $request->user()->load('client', 'producteur');
 
         return response()->json([
-            'token' => $token,
-            'utilisateur' => $this->formatUser($request->user())
+            'token' => $user->createToken('auth_token')->plainTextToken,
+            'utilisateur' => $this->formatUser($user)
         ]);
     }
 
-    /*FORMAT USER
+    /**
+     * FORMAT USER
      */
     private function formatUser(Utilisateur $utilisateur): array
     {
         $data = $utilisateur->toArray();
+
         $data['client_id'] = $utilisateur->client?->id;
         $data['producteur_id'] = $utilisateur->producteur?->id;
 
@@ -261,4 +242,3 @@ class AuthController extends Controller
         return $data;
     }
 }
-

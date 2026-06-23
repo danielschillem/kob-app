@@ -8,12 +8,31 @@ use Illuminate\Http\Request;
 
 class ClientController extends Controller
 {
+    // LISTE
     public function index(Request $request)
     {
-        if ($request->has('all')) return response()->json(Client::with('utilisateur')->get());
-        return response()->json(Client::with('utilisateur')->paginate($request->input('per_page', 15)));
+        try {
+            $query = Client::with(['utilisateur']);
+
+            if ($request->has('all')) {
+                return response()->json([
+                    'data' => $query->get()
+                ]);
+            }
+
+            return response()->json([
+                'data' => $query->paginate($request->input('per_page', 15))
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'message' => 'Erreur serveur',
+                'error' => $e->getMessage()
+            ], 500);
+        }
     }
 
+    // CREATE
     public function store(Request $request)
     {
         $request->validate([
@@ -21,29 +40,73 @@ class ClientController extends Controller
             'adresse' => 'nullable|string|max:255'
         ]);
 
-        $client = Client::create($request->only(['utilisateur_id', 'adresse']));
-        return response()->json($client->load('utilisateur'), 201);
+        $client = Client::create([
+            'utilisateur_id' => $request->utilisateur_id,
+            'adresse' => $request->adresse
+        ]);
+
+        return response()->json([
+            'data' => $client->load('utilisateur')
+        ], 201);
     }
 
-    public function show(Client $client)
+    // SHOW
+    public function show($id)
     {
-        return response()->json($client->load('utilisateur', 'commandes'));
+        $client = Client::with(['utilisateur'])->find($id);
+
+        if (!$client) {
+            return response()->json([
+                'message' => 'Client introuvable'
+            ], 404);
+        }
+
+        return response()->json([
+            'data' => $client
+        ]);
     }
 
-    public function update(Request $request, Client $client)
+    // UPDATE
+    public function update(Request $request, $id)
     {
+        $client = Client::find($id);
+
+        if (!$client) {
+            return response()->json([
+                'message' => 'Client introuvable'
+            ], 404);
+        }
+
         $request->validate([
             'utilisateur_id' => 'sometimes|required|exists:utilisateurs,id',
             'adresse' => 'nullable|string|max:255'
         ]);
 
-        $client->update($request->only(['utilisateur_id', 'adresse']));
-        return response()->json($client->load('utilisateur'));
+        $client->update([
+            'utilisateur_id' => $request->utilisateur_id ?? $client->utilisateur_id,
+            'adresse' => $request->adresse ?? $client->adresse
+        ]);
+
+        return response()->json([
+            'data' => $client->load('utilisateur')
+        ]);
     }
 
-    public function destroy(Client $client)
+    // DELETE
+    public function destroy($id)
     {
+        $client = Client::find($id);
+
+        if (!$client) {
+            return response()->json([
+                'message' => 'Client introuvable'
+            ], 404);
+        }
+
         $client->delete();
-        return response()->json(null, 204);
+
+        return response()->json([
+            'message' => 'Supprimé avec succès'
+        ]);
     }
 }

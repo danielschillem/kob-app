@@ -66,7 +66,7 @@ export default function Login() {
       const data = await login(email, motDePasse);
 
       if (data?.utilisateur?.role === 'producteur') {
-        navigate('/dashboard-producteur');
+      navigate('/producteur/dashboard')
       } else {
         navigate('/');
       }

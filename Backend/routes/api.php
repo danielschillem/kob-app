@@ -47,15 +47,10 @@ Route::prefix('auth')->middleware('auth:sanctum')->group(function () {
     Route::post('/refresh', [AuthController::class, 'refreshToken']);
 });
 
-// Routes publiques 
+// Routes publiques
 Route::prefix('v1')->group(function () {
-
-    //  TYPES PRODUITS (AJOUT IMPORTANT)
+    // TYPES PRODUITS (AJOUT IMPORTANT)
     Route::get('typeproduits', [TypeProduitController::class, 'index']);
-    Route::get('typeproduits/{typeproduit}', [TypeProduitController::class, 'show']);
-
-    Route::get('produits', [ProduitController::class, 'index']);
-    Route::get('produits/{produit}', [ProduitController::class, 'show']);
 
     Route::get('conseils-agricoles', [ConseilAgricoleController::class, 'index']);
     Route::get('conseils-agricoles/{conseils_agricole}', [ConseilAgricoleController::class, 'show']);
@@ -68,8 +63,10 @@ Route::prefix('v1')->group(function () {
     Route::get('meteo/previsions', [MeteoController::class, 'previsions']);
 });
 
+
 //  Routes authentifiées
-Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
+Route::middleware('auth:sanctum')->group(function () {
+
 
     Route::get('producteur-produits', [ProduitController::class, 'getProducteurProduits']);
     Route::post('produits', [ProduitController::class, 'store']);
@@ -107,8 +104,18 @@ Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
 
     Route::apiResource('boutiques', BoutiqueController::class);
     Route::get('/producteurs', [ProducteurController::class, 'index']);
-});
-Route::middleware('auth:sanctum')->group(function () {
+});Route::prefix('v1')->group(function () {
+
+    // METTRE AVANT {id}
     Route::get('/produits/mes-produits', [ProduitController::class, 'mesProduits']);
     Route::get('/produits/marche', [ProduitController::class, 'marche']);
+
+    // ensuite seulement
+    Route::get('/produits', [ProduitController::class, 'index']);
+    Route::post('/produits', [ProduitController::class, 'store']);
+
+    Route::get('/produits/{id}', [ProduitController::class, 'show']);
+
+    Route::post('/produits/{id}', [ProduitController::class, 'update']);
+    Route::delete('/produits/{id}', [ProduitController::class, 'destroy']);
 });

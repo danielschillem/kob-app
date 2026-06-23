@@ -1,7 +1,7 @@
 # Fix Sanctum / Unauthenticated
 
 ## Constat
-- Le frontend appelle `GET /api/v1/utilisateurs?all=true`.
+- Le frontend appelle `GET /api/utilisateurs?all=true`.
 - Console montre `Unauthenticated.` puis `500` côté serveur.
 - Cause: Sanctum `auth:sanctum` ne valide pas le token.
 

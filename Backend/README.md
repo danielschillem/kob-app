@@ -68,12 +68,12 @@ Base : `/api`
 
 | Méthode | Route | Description |
 |---------|-------|-------------|
-| GET/POST/PUT/DELETE | `/v1/utilisateurs` | CRUD utilisateurs |
-| GET/POST | `/v1/clients` | Gestion clients |
-| GET/POST | `/v1/producteurs` | Gestion producteurs |
+| GET/POST/PUT/DELETE | `/utilisateurs` | CRUD utilisateurs |
+| GET/POST | `/clients` | Gestion clients |
+| GET/POST | `/producteurs` | Gestion producteurs |
 | POST | `/auth/register-producteur` | Créer compte producteur |
-| POST/PUT | `/v1/typeproduits` | Gestion types produits |
-| GET/PATCH | `/v1/boutiques` | Gestion boutiques |
+| POST/PUT | `/typeproduits` | Gestion types produits |
+| GET/PATCH | `/boutiques` | Gestion boutiques |
 
 ---
 

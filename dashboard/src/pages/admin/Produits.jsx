@@ -25,7 +25,8 @@ export default function Produits() {
             const [prodRes, typeRes, producteurRes] = await Promise.all([
                 api.get('/v1/produits?all=true'),
                 api.get('/v1/typeproduits?all=true'),
-                api.get('/v1/producteurs?all=true&with=boutique')
+                api.get('/producteurs?all=true&with=boutique')
+
             ]);
 
             setProduits(parseResponse(prodRes));

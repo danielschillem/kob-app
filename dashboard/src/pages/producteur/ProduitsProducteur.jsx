@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import api from '../../api/axios';
-import { Plus, Loader2, Eye, X } from 'lucide-react';
+import { Plus, Loader2, X } from 'lucide-react';
+
 import { useAuth } from '../../context/AuthContext';
 
 export default function ProduitsProducteur() {
@@ -8,11 +9,17 @@ export default function ProduitsProducteur() {
   const { user } = useAuth();
 
   const [produits, setProduits] = useState([]);
-  const [marketProduits, setMarketProduits] = useState([]);
+  // côté producteur : on n'affiche que ses propres produits
+  // côté producteur : on n'a pas besoin de la liste marché
+  // const [marketProduits, setMarketProduits] = useState([]);
+
+
+
   const [types, setTypes] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const [viewMode, setViewMode] = useState("mes");
+  const [viewMode] = useState("mes");
+
   const [showForm, setShowForm] = useState(false);
 
   const [search, setSearch] = useState("");
@@ -23,15 +30,10 @@ export default function ProduitsProducteur() {
     quantite: '',
     description: '',
     imageFile: null,
-    image: '', // legacy/backward compat (UI)
     typeproduit_id: ''
   });
 
-
   const [editId, setEditId] = useState(null);
-
- const myId = user?.producteur_id ?? null;
-
 
   useEffect(() => {
     if (user) loadData();
@@ -41,72 +43,74 @@ export default function ProduitsProducteur() {
     try {
       setLoading(true);
 
-      const [prodRes, typeRes] = await Promise.all([
-        api.get('/v1/produits'),
-        api.get('/v1/typeproduits')
+      const timeoutMs = 12000;
+
+      const [prodResMes, typeRes] = await Promise.all([
+        // 1) Tentative route “mes-produits”
+        Promise.race([
+          api.get('/v1/produits/mes-produits'),
+          new Promise((_, reject) =>
+            setTimeout(() => reject(new Error('Timeout mes-produits')), timeoutMs)
+          )
+        ]).catch((err) => {
+          // si route non dispo côté backend, garder produits vides
+          if (err?.response?.status === 404) {
+            return { data: [] };
+          }
+          // si CORS/Network/500, on ne casse pas tout : garder produits vide
+          console.log('LOAD mes-produits error (fallback):', err?.response?.data || err.message);
+          return { data: [] };
+        }),
+
+        Promise.race([
+          api.get('/v1/typeproduits'),
+          new Promise((_, reject) =>
+            setTimeout(() => reject(new Error('Timeout types')), timeoutMs)
+          )
+        ])
       ]);
-      const allProduits = prodRes.data?.data || prodRes.data || [];
 
-      //  DEBUG (REGARDE DANS LA CONSOLE)
-      console.log("USER CONNECTÉ :", user);
-      console.log("ID PRODUCTEUR :", myId);
-      console.log("TOUS LES PRODUITS :", allProduits);
-      console.log("TYPES :", typeRes.data);
+      const dataMes = prodResMes?.data?.data ?? prodResMes?.data ?? [];
+      setProduits(Array.isArray(dataMes) ? dataMes : []);
 
-      // FILTRAGE : produits.producteur_id référence la table `producteurs`.
-      // Donc on compare avec user.producteur_id (pas user.id).
-      const mine = allProduits.filter(p => Number(p.producteur_id) === Number(user?.producteur_id));
-      const others = allProduits.filter(p => Number(p.producteur_id) !== Number(user?.producteur_id));
-
-
-
-      console.log("MES PRODUITS :", mine);
-      console.log("MARCHÉ :", others);
-
-      setProduits(mine);
-      setMarketProduits(others);
-      setTypes(typeRes.data?.data || typeRes.data || []);
+      const dataTypes = typeRes?.data?.data ?? typeRes?.data ?? [];
+      setTypes(Array.isArray(dataTypes) ? dataTypes : []);
 
     } catch (err) {
-      console.log("ERREUR LOAD :", err);
+      console.log('ERREUR LOAD :', err);
+      alert(err?.response?.data?.message || err.message);
     } finally {
       setLoading(false);
     }
   };
 
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
     try {
+      if (!form.typeproduit_id) {
+        alert("Choisir un type de produit");
+        return;
+      }
 
       const payload = new FormData();
+
       payload.append('nom', form.nom);
       payload.append('prix', String(Number(form.prix)));
       payload.append('quantite', String(Number(form.quantite)));
       payload.append('description', form.description ?? '');
-      if (form.typeproduit_id) {
-        payload.append('typeproduit_id', String(Number(form.typeproduit_id)));
-      }
-      if (myId) {
-        payload.append('producteur_id', String(Number(myId)));
-      }
+      payload.append('typeproduit_id', form.typeproduit_id);
+
       if (form.imageFile) {
-        // sécurise le type envoyé au backend
         payload.append('image', form.imageFile);
       }
 
-
-
-      console.log("ENVOI PRODUIT :", payload);
-
       if (editId) {
-        await api.put(`/v1/produits/${editId}`, payload, {
-          headers: { 'Content-Type': 'multipart/form-data' }
-        });
+        // PUT non supporté par la route actuelle, donc on utilise PATCH
+        await api.post(`/v1/produits/${editId}`, payload);
       } else {
-        await api.post('/v1/produits', payload, {
-          headers: { 'Content-Type': 'multipart/form-data' }
-        });
+        await api.post('/v1/produits', payload);
       }
 
 
@@ -116,19 +120,17 @@ export default function ProduitsProducteur() {
         quantite: '',
         description: '',
         imageFile: null,
-        image: '',
         typeproduit_id: ''
       });
-
 
       setEditId(null);
       setShowForm(false);
 
-      await loadData();
+      loadData();
 
     } catch (err) {
       console.log("ERREUR SUBMIT :", err.response?.data || err.message);
-      alert("Erreur lors de l'enregistrement");
+      alert(err.response?.data?.message || "Erreur lors de l'enregistrement");
     }
   };
 
@@ -138,11 +140,8 @@ export default function ProduitsProducteur() {
     loadData();
   };
 
-  const filteredMarket = marketProduits.filter(p =>
-    p.nom?.toLowerCase().includes(search.toLowerCase())
-  );
+  const list = produits;
 
-  const list = viewMode === "mes" ? produits : filteredMarket;
 
   if (loading) {
     return (
@@ -159,34 +158,24 @@ export default function ProduitsProducteur() {
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
 
         <h2 className="text-2xl font-bold text-gray-800">
-          {viewMode === "mes" ? "Mes Produits" : "Marché Agricole"}
+          {viewMode === "mes" ? "Mes Produits" : "Mes Produits"}
         </h2>
 
         <div className="flex gap-2 flex-wrap">
 
           <button
             onClick={() => setViewMode("mes")}
-            className={`px-4 py-2 rounded-full transition transform hover:scale-105 
-              ${viewMode === "mes"
-                ? "bg-green-600 text-white shadow-lg"
-                : "bg-gray-200 hover:bg-gray-300"}`}
+            className={`px-4 py-2 rounded-full 
+              ${viewMode === "mes" ? "bg-green-600 text-white" : "bg-gray-200"}`}
           >
             Mes produits
           </button>
 
-          <button
-            onClick={() => setViewMode("marche")}
-            className={`px-4 py-2 rounded-full transition transform hover:scale-105 
-              ${viewMode === "marche"
-                ? "bg-green-600 text-white shadow-lg"
-                : "bg-gray-200 hover:bg-gray-300"}`}
-          >
-            Marché
-          </button>
+
 
           <button
             onClick={() => setShowForm(true)}
-            className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-full flex items-center gap-2 transition transform hover:scale-105 shadow"
+            className="bg-green-600 text-white px-4 py-2 rounded-full flex items-center gap-2"
           >
             <Plus size={18} />
             Ajouter
@@ -195,89 +184,69 @@ export default function ProduitsProducteur() {
         </div>
       </div>
 
-      {/* MESSAGE SI VIDE */}
-      {viewMode === "mes" && produits.length === 0 && (
-        <div className="text-center text-gray-500 mt-10">
-           <br />
-           <strong></strong>
-        </div>
-      )}
 
-      {/* SEARCH */}
-      {viewMode === "marche" && (
-        <input
-          className="w-full border p-3 rounded-xl focus:ring-2 focus:ring-green-500 outline-none"
-          placeholder="🔍 Rechercher un produit..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      )}
 
-      {/* FORMULAIRE */}
+      {/* FORM */}
       {showForm && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
 
-          <div className="bg-white w-full max-w-2xl p-6 rounded-2xl space-y-4 shadow-2xl">
+          <form
+            onSubmit={handleSubmit}
+            className="bg-white w-full max-w-2xl p-6 rounded-2xl space-y-4"
+          >
 
-            <div className="flex justify-between items-center">
-              <h3 className="text-xl font-bold">Produit</h3>
-              <button onClick={() => setShowForm(false)}>
+            <div className="flex justify-between">
+              <h3 className="font-bold">Produit</h3>
+              <button type="button" onClick={() => setShowForm(false)}>
                 <X />
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <input required className="border p-2 w-full" placeholder="Nom"
+              value={form.nom}
+              onChange={(e) => setForm({ ...form, nom: e.target.value })}
+            />
 
-              <input className="border p-2 rounded" placeholder="Nom"
-                value={form.nom}
-                onChange={(e) => setForm({ ...form, nom: e.target.value })}
-              />
+            <input required type="number" className="border p-2 w-full" placeholder="Prix"
+              value={form.prix}
+              onChange={(e) => setForm({ ...form, prix: e.target.value })}
+            />
 
-              <input className="border p-2 rounded" placeholder="Prix"
-                value={form.prix}
-                onChange={(e) => setForm({ ...form, prix: e.target.value })}
-              />
+            <input required type="number" className="border p-2 w-full" placeholder="Quantité"
+              value={form.quantite}
+              onChange={(e) => setForm({ ...form, quantite: e.target.value })}
+            />
 
-              <input className="border p-2 rounded" placeholder="Quantité"
-                value={form.quantite}
-                onChange={(e) => setForm({ ...form, quantite: e.target.value })}
-              />
-
-              <select className="border p-2 rounded"
-                value={form.typeproduit_id}
-                onChange={(e) => setForm({ ...form, typeproduit_id: e.target.value })}
-              >
-                <option value="">Type de produit</option>
-                {types.map((type) => (
-                  <option key={type.id} value={type.id}>{type.nom}</option>
-                ))}
-              </select>
-            </div>
+            <select required className="border p-2 w-full"
+              value={form.typeproduit_id}
+              onChange={(e) => setForm({ ...form, typeproduit_id: e.target.value })}
+            >
+              <option value="">Type</option>
+              {types.map(t => (
+                <option key={t.id} value={t.id}>{t.nom}</option>
+              ))}
+            </select>
 
             <input
               type="file"
               accept="image/*"
-              className="border p-2 rounded w-full"
-              onChange={(e) => {
-                const file = e.target.files?.[0] || null;
-                setForm({ ...form, imageFile: file, image: file ? file.name : '' });
-              }}
+              className="border p-2 w-full"
+              onChange={(e) => setForm({ ...form, imageFile: e.target.files?.[0] || null })}
             />
 
-
-            <textarea className="border p-2 rounded w-full" placeholder="Description"
+            <textarea className="border p-2 w-full" placeholder="Description"
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
             />
 
             <button
-              onClick={handleSubmit}
-              className="w-full bg-green-600 hover:bg-green-700 text-white py-3 rounded-xl"
+              type="submit"
+              className="w-full bg-green-600 text-white py-3 rounded-xl"
             >
-              Enregistrer
+              {editId ? 'Modifier' : 'Enregistrer'}
             </button>
 
-          </div>
+          </form>
         </div>
       )}
 
@@ -285,27 +254,43 @@ export default function ProduitsProducteur() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
 
         {list.map(p => (
-          <div key={p.id} className="bg-white p-4 rounded-2xl shadow hover:shadow-xl transition">
+          <div key={p.id} className="bg-white p-4 rounded-2xl shadow">
 
             <h3 className="font-bold">{p.nom}</h3>
             <p className="text-green-600">{p.prix} FCFA</p>
 
-            {viewMode === "mes" ? (
-              <div className="flex gap-2 mt-2">
-                <button className="bg-blue-500 text-white px-3 py-1 rounded">Modifier</button>
-                <button onClick={() => handleDelete(p.id)} className="bg-red-500 text-white px-3 py-1 rounded">
-                  Supprimer
-                </button>
-              </div>
-            ) : (
-              <button className="mt-2 w-full bg-green-50 text-green-700 py-2 rounded-xl flex justify-center gap-2">
-                <Eye size={16} />
-                Voir
+            <div className="mt-2 flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setEditId(p.id);
+                  setShowForm(true);
+                  setForm({
+                    nom: p.nom ?? '',
+                    prix: p.prix ?? '',
+                    quantite: p.quantite ?? '',
+                    description: p.description ?? '',
+                    imageFile: null,
+                    typeproduit_id: p.typeproduit_id ?? ''
+                  });
+                }}
+                className="w-full bg-amber-500 text-white py-2 rounded-xl"
+              >
+                Modifier
               </button>
-            )}
+
+              <button
+                type="button"
+                onClick={() => handleDelete(p.id)}
+                className="w-full bg-red-500 text-white py-2 rounded-xl"
+              >
+                Supprimer
+              </button>
+            </div>
 
           </div>
         ))}
+
 
       </div>
 

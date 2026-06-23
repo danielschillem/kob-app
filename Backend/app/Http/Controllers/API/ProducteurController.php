@@ -5,72 +5,110 @@ namespace App\Http\Controllers\API;
 use App\Http\Controllers\Controller;
 use App\Models\Producteur;
 use Illuminate\Http\Request;
-use App\Models\Utilisateur;  
-use App\Models\Boutique;
 
 class ProducteurController extends Controller
 {
     // LISTE
-       public function index(Request $request)
+public function index()
 {
     $producteurs = Producteur::with('utilisateur', 'boutique')->get();
 
-    return response()->json($producteurs);
+    return response()->json([
+        'data' => $producteurs
+    ]);
 }
 
     // CREATE
     public function store(Request $request)
     {
         $request->validate([
-            'producteur_id' => 'required|exists:utilisateurs,id',
+            'utilisateur_id' => 'required|exists:utilisateurs,id',
             'type_culture' => 'nullable|string|max:255',
-            'localisation' => 'nullable|string|max:255'
+            'localisation' => 'nullable|string|max:255',
+            'boutique_id' => 'nullable|exists:boutiques,id'
         ]);
 
         $producteur = Producteur::create([
-            'producteur_id' => $request->utilisateur_id,
+            'utilisateur_id' => $request->utilisateur_id,
             'type_culture' => $request->type_culture,
-            'localisation' => $request->localisation
+            'localisation' => $request->localisation,
+            'boutique_id' => $request->boutique_id
         ]);
 
-        return response()->json(
-            $producteur->load('utilisateur')
-        , 201);
+        return response()->json([
+            'data' => $producteur->load(['utilisateur', 'boutique'])
+        ], 201);
     }
 
     // SHOW
-    public function show(Producteur $producteur)
+    public function show($id)
     {
-        return response()->json(
-            $producteur->load('utilisateur', 'produits', 'annonces')
-        );
+        $producteur = Producteur::with(['utilisateur', 'boutique'])->find($id);
+
+        if (!$producteur) {
+            return response()->json([
+                'message' => 'Producteur introuvable'
+            ], 404);
+        }
+
+        return response()->json([
+            'data' => $producteur
+        ]);
     }
 
     // UPDATE
-    public function update(Request $request, Producteur $producteur)
+    public function update(Request $request, $id)
     {
+        $producteur = Producteur::find($id);
+
+        if (!$producteur) {
+            return response()->json([
+                'message' => 'Producteur introuvable'
+            ], 404);
+        }
+
         $request->validate([
-            'producteur_id' => 'sometimes|required|exists:utilisateurs,id',
+            'utilisateur_id' => 'sometimes|required|exists:utilisateurs,id',
             'type_culture' => 'nullable|string|max:255',
-            'localisation' => 'nullable|string|max:255'
+            'localisation' => 'nullable|string|max:255',
+            'boutique_id' => 'nullable|exists:boutiques,id'
         ]);
 
         $producteur->update([
-            'producteur_id' => $request->utilisateur_id ?? $producteur->utilisateur_id,
-            'type_culture' => $request->type_culture,
-            'localisation' => $request->localisation
+            'utilisateur_id' => $request->utilisateur_id ?? $producteur->utilisateur_id,
+            'type_culture' => $request->type_culture ?? $producteur->type_culture,
+            'localisation' => $request->localisation ?? $producteur->localisation,
+            'boutique_id' => $request->boutique_id ?? $producteur->boutique_id
         ]);
 
-        return response()->json(
-            $producteur->load('utilisateur')
-        );
+        return response()->json([
+            'data' => $producteur->load(['utilisateur', 'boutique'])
+        ]);
     }
 
     // DELETE
-    public function destroy(Producteur $producteur)
+    public function destroy($id)
     {
-        $producteur->delete();
-        return response()->json(['message' => 'Supprimé avec succès']);
-    }
+        $producteur = Producteur::find($id);
 
+        if (!$producteur) {
+            return response()->json([
+                'message' => 'Producteur introuvable'
+            ], 404);
+        }
+
+        $producteur->delete();
+
+        return response()->json([
+            'message' => 'Supprimé avec succès'
+        ]);
+    }
+    public function sansBoutique()
+{
+    return response()->json([
+        'data' => Producteur::with('utilisateur')
+            ->whereNull('boutique_id')
+            ->get()
+    ]);
+}
 }

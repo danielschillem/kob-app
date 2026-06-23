@@ -1,31 +1,31 @@
 # API ENDPOINT COMPATIBILITY REPORT
 
-## 📊 Route/Controller/Model Mismatch Analysis
+##  Route/Controller/Model Mismatch Analysis
 
-### ✅ WORKING CORRECTLY
+###  WORKING CORRECTLY
 
 | Endpoint | Method | Controller | Model | Status |
 |----------|--------|-----------|-------|--------|
-| POST /auth/register | register() | AuthController | Utilisateur + Client/Producteur | ✅ WORKING |
-| POST /auth/login | login() | AuthController | Utilisateur | ✅ WORKING |
-| GET /auth/me | me() | AuthController | Utilisateur | ✅ WORKING |
-| POST /auth/logout | logout() | AuthController | - | ✅ WORKING |
-| POST /auth/refresh | refreshToken() | AuthController | Utilisateur | ✅ WORKING |
-| GET /v1/produits | index() | ProduitController | Produit | ✅ WORKING |
-| GET /v1/produits/{id} | show() | ProduitController | Produit | ✅ WORKING |
-| POST /v1/produits | store() | ProduitController | Produit | ✅ WORKING* |
-| PUT /v1/produits/{id} | update() | ProduitController | Produit | ✅ WORKING* |
-| DELETE /v1/produits/{id} | destroy() | ProduitController | Produit | ✅ WORKING |
-| GET /v1/typeproduits | index() | TypeProduitController | TypeProduit | ✅ WORKING |
-| GET /v1/typeproduits/{id} | show() | TypeProduitController | TypeProduit | ✅ WORKING |
-| GET /v1/commandes | index() | CommandeController | Commande | ✅ WORKING* |
-| POST /v1/commandes | store() | CommandeController | Commande | ✅ WORKING* |
-| GET /v1/conseils-agricoles | index() | ConseilAgricoleController | ConseilAgricole | ✅ WORKING |
-| GET /v1/annonces | index() | AnnonceController | Annonce | ✅ WORKING |
+| POST /auth/register | register() | AuthController | Utilisateur + Client/Producteur |  WORKING |
+| POST /auth/login | login() | AuthController | Utilisateur |  WORKING |
+| GET /auth/me | me() | AuthController | Utilisateur |  WORKING |
+| POST /auth/logout | logout() | AuthController | - | WORKING |
+| POST /auth/refresh | refreshToken() | AuthController | Utilisateur |  WORKING |
+| GET /v1/produits | index() | ProduitController | Produit |  WORKING |
+| GET /v1/produits/{id} | show() | ProduitController | Produit |  WORKING |
+| POST /v1/produits | store() | ProduitController | Produit | WORKING* |
+| PUT /v1/produits/{id} | update() | ProduitController | Produit |  WORKING* |
+| DELETE /v1/produits/{id} | destroy() | ProduitController | Produit |  WORKING |
+| GET /v1/typeproduits | index() | TypeProduitController | TypeProduit |  WORKING |
+| GET /v1/typeproduits/{id} | show() | TypeProduitController | TypeProduit |  WORKING |
+| GET /v1/commandes | index() | CommandeController | Commande |  WORKING* |
+| POST /v1/commandes | store() | CommandeController | Commande |  WORKING* |
+| GET /v1/conseils-agricoles | index() | ConseilAgricoleController | ConseilAgricole |  WORKING |
+| GET /v1/annonces | index() | AnnonceController | Annonce |  WORKING |
 
 ---
 
-### ⚠️ ISSUES FOUND
+###  ISSUES FOUND
 
 #### 1. TypeProduitController - produits_json Validation
 **File:** `Backend/app/Http/Controllers/API/TypeProduitController.php:13-19`
@@ -38,7 +38,7 @@ $request->validate([
 ```
 
 **Issue:** Validation passes 'json' but column must exist in migration  
-**Status:** ⚠️ Needs migration verification
+**Status:**  Needs migration verification
 
 **Migration Check:**
 ```bash
@@ -65,7 +65,7 @@ protected $fillable = [
 
 **Issue:** Model allows boutique_id but database column doesn't exist  
 **Impact:** Cannot associate products with boutiques  
-**Status:** ⚠️ BLOCKING
+**Status:**  BLOCKING
 
 ---
 
@@ -79,7 +79,7 @@ public function store(Request $request) {
 }
 ```
 
-**Status:** ⚠️ Needs verification - Migration 2026_04_21_200002 should add it
+**Status:**  Needs verification - Migration 2026_04_21_200002 should add it
 
 ---
 
@@ -92,13 +92,13 @@ public function index() {
 }
 ```
 
-**Issue:** Dashboard calls `/v1/boutiques?all=true` but expects pagination structure  
+**Issue:** Dashboard calls `/boutiques?all=true` but expects pagination structure  
 **Dashboard Code:** `dashboard/src/pages/admin/Dashboard.jsx:25`
 ```javascript
 api.get('/v1/boutiques?all=true')  // Expects data.data or data
 ```
 
-**Status:** ⚠️ Works but doesn't honor `?all=true` flag
+**Status:**  Works but doesn't honor `?all=true` flag
 
 **Should be:**
 ```php
@@ -123,7 +123,7 @@ public function store(Request $request) {
 }
 ```
 
-**Status:** ✅ Works but unusual pattern
+**Status:**  Works but unusual pattern
 
 ---
 
@@ -141,7 +141,7 @@ $this->scopeProducteurAccess($query);  // ← Return value ignored!
 ```
 
 **Issue:** Return value not assigned back to $query  
-**Status:** ⚠️ BLOCKING - Producteur filtering doesn't work
+**Status:**  BLOCKING - Producteur filtering doesn't work
 
 **Fix Required:**
 ```php
@@ -161,82 +161,82 @@ public function index(Request $request) {
 Route::apiResource('conversations', ConversationController::class)->except(['update']);
 ```
 
-**Status:** ⚠️ Needs verification - No controller file reviewed
+**Status:**  Needs verification - No controller file reviewed
 
 ---
 
-## 📋 Database Column Verification
+##  Database Column Verification
 
 ### Required Columns Per Model
 
 #### Utilisateur (users table)
 ```sql
-✅ id
-✅ nom
-✅ email
-✅ telephone
-✅ mot_de_passe
-✅ role
-❌ is_validated       ← MISSING - Used by AdminController
-✅ timestamps
+id
+ nom
+ email
+ telephone
+ mot_de_passe
+ role
+ is_validated       ← MISSING - Used by AdminController
+ timestamps
 ```
 
 #### TypeProduit
 ```sql
-✅ id
-✅ nom
-❓ produits_json      ← Need to verify migration 2026_05_25 ran
-✅ timestamps
+ id
+ nom
+ produits_json      ← Need to verify migration 2026_05_25 ran
+ timestamps
 ```
 
 #### Produit
 ```sql
-✅ id
-✅ producteur_id
-✅ typeproduit_id
-✅ nom
-✅ description
-✅ quantite
-✅ prix
-❌ boutique_id        ← MISSING - Used by model
-❓ image              ← Need to verify migration 2026_04_21_200002 ran
-✅ timestamps
+ id
+ producteur_id
+ typeproduit_id
+ nom
+ description
+ quantite
+ prix
+ boutique_id        ← MISSING - Used by model
+ image              ← Need to verify migration 2026_04_21_200002 ran
+ timestamps
 ```
 
 #### Commande
 ```sql
-✅ id
-✅ client_id
-✅ produit_id
-✅ quantite
-✅ total
-✅ statut
-✅ motif_refus
-✅ timestamps
+ id
+ client_id
+ produit_id
+ quantite
+ total
+ statut
+ motif_refus
+ timestamps
 ```
 
 #### Boutique
 ```sql
-✅ id
-✅ nom
-✅ code_unique
-✅ ville
-✅ timestamps
+ id
+ nom
+ code_unique
+ ville
+ timestamps
 ```
 
 #### Producteur
 ```sql
-✅ id
-✅ utilisateur_id
-✅ type_culture
-✅ localisation
-✅ boutique_id
-✅ timestamps
+ id
+ utilisateur_id
+ type_culture
+ localisation
+ boutique_id
+ timestamps
 ```
 
 ---
 
-## 🔌 Frontend-Backend Integration Issues
+##  Frontend-Backend Integration Issues
 
 ### Dashboard (React) Issues
 
@@ -245,18 +245,18 @@ Route::apiResource('conversations', ConversationController::class)->except(['upd
 
 ```javascript
 const [users, products, orders, producers, boutiques] = await Promise.all([
-    api.get('/v1/utilisateurs?all=true'),
-    api.get('/v1/produits?all=true'),
-    api.get('/v1/commandes?all=true'),
-    api.get('/v1/producteurs?all=true'),
-    api.get('/v1/boutiques?all=true')      // ← Returns plain array, not {data: [...]}
+    api.get('/utilisateurs?all=true'),
+    api.get('/produits?all=true'),
+    api.get('/commandes?all=true'),
+    api.get('/producteurs?all=true'),
+    api.get('/boutiques?all=true')      // ← Returns plain array, not {data: [...]}
 ]);
 
 // Then tries to access:
 const allBoutiques = boutiques.data.data || boutiques.data || [];  // Works due to fallback
 ```
 
-**Status:** ⚠️ Works but inconsistent API response format
+**Status:**  Works but inconsistent API response format
 
 **Backend Current:**
 ```php
@@ -288,7 +288,7 @@ response()->json(YourModel::paginate(15))  // For paginated
 **Routes Defined:** `Backend/routes/api.php` - No explicit TypeProduit routes visible!
 
 **Issue:** TypeProduitController not in apiResource!  
-**Status:** ⚠️ Frontend expects routes that don't exist
+**Status:**  Frontend expects routes that don't exist
 
 **Solution - Add to routes/api.php (must be in authenticated group):**
 ```php
@@ -310,11 +310,11 @@ static Future<Map<String, dynamic>> _handleResponse(http.Response response) {
 }
 ```
 
-**Status:** ⚠️ May break with paginated responses
+**Status:**  May break with paginated responses
 
 ---
 
-## 🔐 Authentication Flow Issues
+## Authentication Flow Issues
 
 ### Register Flow Issue
 **Files:** 
@@ -327,11 +327,11 @@ static Future<Map<String, dynamic>> _handleResponse(http.Response response) {
 - Producteur: needs `code_boutique` field
 - Both need: nom, email, telephone, mot_de_passe, role
 
-**Status:** ⚠️ Frontend may not send required fields for producteur registration
+**Status:**  Frontend may not send required fields for producteur registration
 
 ---
 
-## 📊 Summary Table
+##  Summary Table
 
 | Issue | Component | Severity | Status |
 |-------|-----------|----------|--------|

@@ -59,7 +59,7 @@ export default function LoginProducteur() {
         return;
       }
 
-      navigate('/dashboard-producteur');
+      navigate('/producteur/dashboard')
     } catch (err) {
       setError(err?.response?.data?.message || err?.message || 'Erreur de connexion');
     } finally {

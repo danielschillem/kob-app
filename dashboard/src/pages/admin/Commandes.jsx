@@ -14,7 +14,8 @@ export default function Commandes() {
 
     const loadCommandes = async () => {
         try {
-            const res = await api.get('/v1/commandes?all=true');
+            const res = await api.get('/commandes?all=true');
+
             setCommandes(res.data.data || res.data || []);
         } catch (err) {
             console.error(err);

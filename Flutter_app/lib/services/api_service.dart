@@ -178,7 +178,7 @@ class ApiService {
     int userId,
     Map<String, dynamic> data,
   ) async {
-    final ep = '/v1/utilisateurs/$userId';
+    final ep = '/utilisateurs/$userId';
     _log('PUT', ep);
     try {
       final response = await http.put(

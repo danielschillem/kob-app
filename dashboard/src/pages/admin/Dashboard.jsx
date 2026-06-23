@@ -1,6 +1,14 @@
 import { useEffect, useState } from 'react';
 import api from '../../api/axios';
-import { Users, Package, ShoppingCart, TrendingUp, Loader2, Store, Megaphone } from 'lucide-react';
+import {
+    Users,
+    Package,
+    ShoppingCart,
+    TrendingUp,
+    Loader2,
+    Store,
+    Megaphone
+} from 'lucide-react';
 
 import {
     BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -18,28 +26,34 @@ export default function Dashboard() {
     }, []);
 
     const loadStats = async () => {
+        setLoading(true); // important
+
         try {
-            // NOTE: ajoutez les requêtes manquantes pour éviter l'erreur de chargement.
-            // - Boutiques
-            // - Producteurs
             const [users, products, orders, producers, boutiques] = await Promise.all([
-                api.get('/v1/utilisateurs?all=true'),
+                api.get('/utilisateurs?all=true'),
                 api.get('/v1/produits?all=true'),
-                api.get('/v1/commandes?all=true'),
-                api.get('/v1/producteurs?all=true'),
-                api.get('/v1/boutiques?all=true')
+
+                api.get('/commandes?all=true'),
+                api.get('/producteurs?all=true'),
+                api.get('/boutiques?all=true')
             ]);
 
+            const getData = (res) =>
+                Array.isArray(res.data)
+                    ? res.data
+                    : Array.isArray(res.data?.data)
+                    ? res.data.data
+                    : [];
 
-            const allOrders = orders.data.data || orders.data || [];
-            const allProducts = products.data.data || products.data || [];
-            const allUsers = users.data.data || users.data || [];
-            const allProducers = producers.data.data || producers.data || [];
-            const allBoutiques = boutiques.data.data || boutiques.data || [];
+            const allUsers = getData(users);
+            const allProducts = getData(products);
+            const allOrders = getData(orders);
+            const allProducers = getData(producers);
+            const allBoutiques = getData(boutiques);
 
             const totalRevenue = allOrders.reduce(
-
-                (sum, o) => sum + parseFloat(o.total || 0), 0
+                (sum, o) => sum + parseFloat(o.total || 0),
+                0
             );
 
             const statusData = Object.entries(
@@ -64,6 +78,7 @@ export default function Dashboard() {
                 totalOrders: allOrders.length,
                 totalRevenue,
                 totalProducers: allProducers.length,
+                totalBoutiques: allBoutiques.length, // ✅ CORRECTION IMPORTANTE
                 statusData,
                 rolesChart,
                 recentOrders: allOrders.slice(-5).reverse(),
@@ -78,14 +93,18 @@ export default function Dashboard() {
 
     if (loading) {
         return (
-            <div className="h-screen flex items-center justify-center bg-gradient-to-br from-slate-100 to-green-50">
+            <div className="h-screen flex items-center justify-center">
                 <Loader2 className="w-10 h-10 animate-spin text-green-600" />
             </div>
         );
     }
 
     if (!stats) {
-        return <p className="text-red-500 text-center mt-10">Erreur de chargement</p>;
+        return (
+            <p className="text-red-500 text-center mt-10">
+                Erreur de chargement
+            </p>
+        );
     }
 
     const kpis = [
@@ -93,11 +112,10 @@ export default function Dashboard() {
         { label: 'Produits', value: stats.totalProducts, icon: Package, color: 'bg-green-500' },
         { label: 'Commandes', value: stats.totalOrders, icon: ShoppingCart, color: 'bg-orange-500' },
         { label: 'Producteurs', value: stats.totalProducers, icon: Store, color: 'bg-teal-500' },
-        { label: 'Boutiques',
-
-
-            value: stats.totalBoutiques,
-            icon: Megaphone,
+        {
+            label: 'Boutiques',
+            value: stats.totalBoutiques, // ✅ FIX
+            icon: Store, // ✅ plus logique que Megaphone
             color: 'bg-yellow-500'
         },
         {
@@ -109,35 +127,33 @@ export default function Dashboard() {
     ];
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-slate-50 via-emerald-50 to-green-100 p-10 space-y-12">
+        <div className="min-h-screen bg-gradient-to-br from-slate-50 via-emerald-50 to-green-100 p-6 md:p-10 space-y-10">
 
             {/* HEADER */}
-            <div className="relative overflow-hidden bg-gradient-to-r from-green-700 via-emerald-600 to-teal-600 text-white p-10 rounded-3xl shadow-2xl border border-white/20">
-                <div className="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_top_left,white,transparent)]"></div>
-
-                <h1 className="text-5xl font-extrabold tracking-tight relative">
+            <div className="bg-gradient-to-r from-green-700 via-emerald-600 to-teal-600 text-white p-8 rounded-3xl shadow-xl">
+                <h1 className="text-3xl md:text-5xl font-bold">
                     Dashboard Admin
                 </h1>
-                <p className="text-white/80 mt-3 text-base relative">
-                    Vue globale de votre plateforme agricole 
+                <p className="text-white/80 mt-2">
+                    Vue globale de votre plateforme agricole
                 </p>
             </div>
 
             {/* KPI */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-5">
 
                 {kpis.map(({ label, value, icon: Icon, color }) => (
                     <div
                         key={label}
-                        className="group bg-white/70 backdrop-blur-2xl border border-white/40 rounded-3xl shadow-lg hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 p-6 flex items-center justify-between"
+                        className="bg-white rounded-2xl shadow-md hover:shadow-xl transition p-5 flex items-center justify-between"
                     >
                         <div>
                             <p className="text-gray-500 text-sm">{label}</p>
-                            <p className="text-2xl font-bold text-gray-900">{value}</p>
+                            <p className="text-xl font-bold">{value}</p>
                         </div>
 
-                        <div className={`w-16 h-16 ${color} rounded-2xl flex items-center justify-center shadow-lg group-hover:scale-110 transition`}>
-                            <Icon className="text-white w-6 h-6" />
+                        <div className={`w-12 h-12 ${color} rounded-xl flex items-center justify-center`}>
+                            <Icon className="text-white w-5 h-5" />
                         </div>
                     </div>
                 ))}
@@ -146,33 +162,30 @@ export default function Dashboard() {
             {/* GRAPHIQUES */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
-                <div className="bg-white/70 backdrop-blur-2xl rounded-3xl shadow-xl p-8 border border-white/40">
-                    <h2 className="font-bold text-gray-900 mb-5 text-lg">Commandes par statut</h2>
+                <div className="bg-white rounded-2xl shadow p-6">
+                    <h2 className="font-bold mb-4">Commandes par statut</h2>
 
-                    <ResponsiveContainer width="100%" height={280}>
+                    <ResponsiveContainer width="100%" height={250}>
                         <BarChart data={stats.statusData}>
                             <CartesianGrid strokeDasharray="3 3" />
                             <XAxis dataKey="name" />
                             <YAxis />
                             <Tooltip />
-                            <Bar dataKey="value" fill="#16a34a" radius={[10, 10, 0, 0]} />
+                            <Bar dataKey="value" fill="#16a34a" />
                         </BarChart>
                     </ResponsiveContainer>
                 </div>
 
-                <div className="bg-white/70 backdrop-blur-2xl rounded-3xl shadow-xl p-8 border border-white/40">
-                    <h2 className="font-bold text-gray-900 mb-5 text-lg">Utilisateurs par rôle</h2>
+                <div className="bg-white rounded-2xl shadow p-6">
+                    <h2 className="font-bold mb-4">Utilisateurs par rôle</h2>
 
-                    <ResponsiveContainer width="100%" height={280}>
+                    <ResponsiveContainer width="100%" height={250}>
                         <PieChart>
                             <Pie
                                 data={stats.rolesChart}
                                 dataKey="value"
                                 nameKey="name"
-                                cx="50%"
-                                cy="50%"
-                                outerRadius={95}
-                                label
+                                outerRadius={90}
                             >
                                 {stats.rolesChart.map((_, i) => (
                                     <Cell key={i} fill={COLORS[i % COLORS.length]} />
@@ -185,17 +198,15 @@ export default function Dashboard() {
             </div>
 
             {/* TABLE */}
-            <div className="bg-white/70 backdrop-blur-2xl rounded-3xl shadow-xl p-8 border border-white/40">
-
-                <h2 className="font-bold text-gray-900 mb-5 text-lg">Commandes récentes</h2>
+            <div className="bg-white rounded-2xl shadow p-6">
+                <h2 className="font-bold mb-4">Commandes récentes</h2>
 
                 <div className="overflow-x-auto">
-
                     <table className="w-full text-sm">
 
-                        <thead className="text-left text-gray-700 border-b bg-gray-100/60">
+                        <thead className="text-left border-b bg-gray-100">
                             <tr>
-                                <th className="py-4">ID</th>
+                                <th className="py-3">ID</th>
                                 <th>Client</th>
                                 <th>Produit</th>
                                 <th>Qté</th>
@@ -206,25 +217,21 @@ export default function Dashboard() {
 
                         <tbody>
                             {stats.recentOrders.map(o => (
-                                <tr key={o.id} className="border-b hover:bg-emerald-50/60 transition">
-                                    <td className="py-4 font-semibold text-gray-900">#{o.id}</td>
+                                <tr key={o.id} className="border-b hover:bg-gray-50">
+                                    <td className="py-3 font-semibold">#{o.id}</td>
                                     <td>{o.client?.utilisateur?.nom || 'N/A'}</td>
                                     <td>{o.produit?.nom || 'N/A'}</td>
                                     <td>{o.quantite}</td>
-                                    <td className="font-bold text-emerald-600">
+                                    <td className="text-green-600 font-bold">
                                         {parseFloat(o.total || 0).toLocaleString('fr-FR')} F
                                     </td>
-                                    <td>
-                                        <span className="px-3 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700">
-                                            {o.statut || 'en_attente'}
-                                        </span>
-                                    </td>
+                                    <td>{o.statut || 'en_attente'}</td>
                                 </tr>
                             ))}
 
                             {stats.recentOrders.length === 0 && (
                                 <tr>
-                                    <td colSpan="6" className="text-center py-6 text-gray-400">
+                                    <td colSpan="6" className="text-center py-5 text-gray-400">
                                         Aucune commande
                                     </td>
                                 </tr>
@@ -232,7 +239,6 @@ export default function Dashboard() {
                         </tbody>
 
                     </table>
-
                 </div>
             </div>
 

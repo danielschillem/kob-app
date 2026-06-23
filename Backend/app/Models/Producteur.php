@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use App\Models\Utilisateur;
+use App\Models\Boutique;
 
 class Producteur extends Model
 {
@@ -13,11 +15,17 @@ class Producteur extends Model
         'boutique_id'
     ];
 
+    /**
+     * Le producteur appartient à un utilisateur
+     */
     public function utilisateur()
     {
         return $this->belongsTo(Utilisateur::class);
     }
 
+    /**
+     * Le producteur appartient à une boutique
+     */
     public function boutique()
     {
         return $this->belongsTo(Boutique::class);

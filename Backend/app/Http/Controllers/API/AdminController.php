@@ -203,16 +203,11 @@ class AdminController extends Controller
 
         $utilisateur->load('client', 'producteur');
 
-        // Le front doit rediriger vers :
-        // - /admin si l’admin est connecté (email admin@kobyalgre.bf)
-        // - page producteur sinon.
-        // Ici on ne fait que renvoyer role + token, la logique de redirection côté front.
-
+        
         $token = $utilisateur->createToken('auth_token')->plainTextToken;
 
 
-        // formatUser existe dans AuthController, mais on renvoie juste le modèle ici.
-        // Front utilise surtout token + role.
+       
         return response()->json([
             'message' => 'Connexion admin réussie',
             'utilisateur' => $utilisateur,

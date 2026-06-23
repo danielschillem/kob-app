@@ -1,14 +1,27 @@
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import api from '../api/axios';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
 
-    const [user, setUser] = useState(() => {
-        const stored = localStorage.getItem('user');
-        return stored ? JSON.parse(stored) : null;
-    });
+    const [user, setUser] = useState(null);
+    const [loading, setLoading] = useState(true);
+
+    // recharge user au démarrage
+    useEffect(() => {
+        const storedUser = localStorage.getItem('user');
+
+        if (storedUser) {
+            try {
+                setUser(JSON.parse(storedUser));
+            } catch (e) {
+                localStorage.removeItem('user');
+            }
+        }
+
+        setLoading(false);
+    }, []);
 
     const login = async (email, mot_de_passe) => {
         const { data } = await api.post('/auth/login', {
@@ -23,7 +36,6 @@ export function AuthProvider({ children }) {
             throw new Error("Réponse login invalide");
         }
 
-        // Stockage sécurisé
         localStorage.setItem('token', token);
         localStorage.setItem('user', JSON.stringify(utilisateur));
 
@@ -57,7 +69,8 @@ export function AuthProvider({ children }) {
                 login,
                 loginWithToken,
                 logout,
-                isAuthenticated: !!user
+                isAuthenticated: !!user,
+                loading
             }}
         >
             {children}
@@ -65,4 +78,12 @@ export function AuthProvider({ children }) {
     );
 }
 
-export const useAuth = () => useContext(AuthContext);
+export const useAuth = () => {
+    const context = useContext(AuthContext);
+
+    if (!context) {
+        throw new Error("useAuth doit être utilisé dans AuthProvider");
+    }
+
+    return context;
+};

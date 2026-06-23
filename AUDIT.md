@@ -118,12 +118,12 @@ Base : `/api`
 
 | Méthode | Route | Contrôleur |
 |---------|-------|------------|
-| GET/POST/PUT/DELETE | `/v1/utilisateurs` | UtilisateurController |
-| GET/POST | `/v1/clients` | ClientController |
-| GET/POST | `/v1/producteurs` | ProducteurController |
+| GET/POST/PUT/DELETE | `/utilisateurs` | UtilisateurController |
+| GET/POST | `/lients` | ClientController |
+| GET/POST | `/producteurs` | ProducteurController |
 | POST | `/auth/register-producteur` | AuthController@registerProducteur |
-| POST/PUT | `/v1/typeproduits` | TypeProduitController |
-| GET/PATCH | `/v1/boutiques` | BoutiqueController |
+| POST/PUT | `/typeproduits` | TypeProduitController |
+| GET/PATCH | `/boutiques` | BoutiqueController |
 
 ---
 

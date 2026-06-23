@@ -5,7 +5,9 @@ import { Trash2, Pencil } from "lucide-react";
 export default function Boutiques() {
   const [boutiques, setBoutiques] = useState([]);
   const [producteurs, setProducteurs] = useState([]);
+  const [freeProducteurs, setFreeProducteurs] = useState([]);
   const [loading, setLoading] = useState(true);
+
 
   const [form, setForm] = useState({
     nom: "",
@@ -19,20 +21,43 @@ export default function Boutiques() {
 
   const load = async () => {
     try {
+      setLoading(true);
+
       const [bRes, pRes] = await Promise.all([
         api.get("/v1/boutiques?all=true"),
-        api.get("/v1/producteurs"),
+        api.get("/producteurs"),
+
       ]);
 
-      setBoutiques(bRes.data?.data ?? bRes.data ?? []);
-      const prods = pRes.data ?? [];
-      setProducteurs(prods);
+      const boutiquesData = bRes.data?.data ?? bRes.data ?? [];
 
-      // auto selection d'un producteur sans boutique pour éviter un POST bloqué
-      const firstFree = prods.find((p) => !p.boutique_id);
+      // 🔥 IMPORTANT : gestion robuste API
+      const producteursData =
+        pRes.data?.data ?? pRes.data ?? [];
+
+      setBoutiques(boutiquesData);
+      setProducteurs(producteursData);
+
+      console.log("PRODUCTEURS API =>", producteursData);
+
+      // 🔥 IMPORTANT : filtre robuste “producteur sans boutique”
+      // ProducteurController::index() envoie boutique en relation, mais selon le back/front
+      // on peut aussi avoir boutique_id absent/null. Donc on filtre uniquement sur boutique_id,
+      // avec fallback sur relation.
+      const free = (producteursData || []).filter((p) => {
+        const boutiqueId = p?.boutique_id;
+        if (boutiqueId !== undefined) return !boutiqueId;
+
+        // fallback: si la relation boutique est renvoyée mais vide/null
+        const hasBoutiqueObj = !!p?.boutique && typeof p.boutique === "object";
+        return !hasBoutiqueObj;
+      });
+
+      setFreeProducteurs(free);
+
       setForm((prev) => ({
         ...prev,
-        producteur_id: prev.producteur_id || (firstFree ? String(firstFree.id) : ""),
+        producteur_id: free.length ? String(free[0].id) : "",
       }));
     } catch (err) {
       console.log(err);
@@ -48,6 +73,11 @@ export default function Boutiques() {
 
   const create = async () => {
     try {
+      if (!form.producteur_id) {
+        alert("Aucun producteur disponible sans boutique");
+        return;
+      }
+
       await api.post("/v1/boutiques", {
         nom: form.nom,
         code_unique: form.code,
@@ -71,10 +101,10 @@ export default function Boutiques() {
   const openEdit = (b) => {
     setEditId(b.id);
     setForm({
-      nom: b.nom,
-      code: b.code_unique,
+      nom: b.nom || "",
+      code: b.code_unique || "",
       ville: b.ville || "",
-      producteur_id: b.producteur_id ? String(b.producteur_id) : String(b.boutique_id || ""),
+      producteur_id: "",
     });
     setShowModal(true);
   };
@@ -85,10 +115,12 @@ export default function Boutiques() {
         nom: form.nom,
         code_unique: form.code,
         ville: form.ville,
-        producteur_id: form.producteur_id,
       });
 
-      setBoutiques((prev) => prev.map((b) => (b.id === editId ? res.data : b)));
+      setBoutiques((prev) =>
+        prev.map((b) => (b.id === editId ? res.data : b))
+      );
+
       setShowModal(false);
       setEditId(null);
     } catch (err) {
@@ -97,7 +129,9 @@ export default function Boutiques() {
     }
   };
 
-  const freeProducteurs = producteurs.filter((p) => !p.boutique_id);
+  // freeProducteurs sera mis à jour dans load() (filtre robuste)
+  // (on le garde en state pour éviter tout décalage au chargement)
+
 
   if (loading) {
     return <div className="p-6">Chargement...</div>;
@@ -131,19 +165,29 @@ export default function Boutiques() {
 
         <select
           value={form.producteur_id}
-          onChange={(e) => setForm({ ...form, producteur_id: e.target.value })}
+          onChange={(e) =>
+            setForm({ ...form, producteur_id: e.target.value })
+          }
           className="border p-2 w-full"
-          required
         >
-          <option value="">Choisir un producteur (sans boutique)</option>
-          {freeProducteurs.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.utilisateur?.nom || `Producteur #${p.id}`}
-            </option>
-          ))}
+          <option value="">Choisir producteur sans boutique</option>
+
+          {freeProducteurs.length === 0 ? (
+            <option disabled>Aucun producteur disponible</option>
+          ) : (
+            freeProducteurs.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.utilisateur?.nom || `Producteur #${p.id}`}
+              </option>
+            ))
+          )}
         </select>
 
-        <button onClick={create} className="bg-green-600 text-white px-4 py-2 rounded">
+        <button
+          onClick={create}
+          disabled={!form.producteur_id}
+          className="bg-green-600 text-white px-4 py-2 rounded disabled:opacity-50"
+        >
           Ajouter boutique
         </button>
       </div>
@@ -152,12 +196,16 @@ export default function Boutiques() {
         {boutiques.map((b) => (
           <div
             key={b.id}
-            className="bg-white p-4 shadow rounded flex justify-between items-center"
+            className="bg-white p-4 shadow rounded flex justify-between"
           >
             <div>
               <p className="font-bold">{b.nom}</p>
-              <p className="text-sm text-gray-500">Code: {b.code_unique}</p>
-              <p className="text-sm text-gray-500">Ville: {b.ville}</p>
+              <p className="text-sm text-gray-500">
+                Code: {b.code_unique}
+              </p>
+              <p className="text-sm text-gray-500">
+                Ville: {b.ville}
+              </p>
             </div>
 
             <div className="flex gap-2">
@@ -196,19 +244,6 @@ export default function Boutiques() {
               className="border p-2 w-full"
             />
 
-            <select
-              value={form.producteur_id}
-              onChange={(e) => setForm({ ...form, producteur_id: e.target.value })}
-              className="border p-2 w-full"
-            >
-              <option value="">Choisir producteur</option>
-              {freeProducteurs.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.utilisateur?.nom || `Producteur #${p.id}`}
-                </option>
-              ))}
-            </select>
-
             <div className="flex justify-end gap-2">
               <button
                 onClick={() => setShowModal(false)}
@@ -230,4 +265,3 @@ export default function Boutiques() {
     </div>
   );
 }
-

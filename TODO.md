@@ -1,6 +1,10 @@
-# TODO - Fix createToken() undefined method
+# TODO - Correction affichage page ProduitsProducteur (producteur)
 
-- [ ] Renommer `Backend/app/Models/Utilisateur.php` (mauvais modèle root) en `Utilisateur_WRONG.php` pour supprimer le conflit de classe.
-- [ ] Vérifier que l’API utilise bien le `AuthController` du sous-projet `kob-app/Backend`.
-- [ ] Relancer un test de login/register et confirmer que `createToken()` fonctionne.
+- [ ] Analyser la cause de l’erreur d’affichage (erreur React / routage / chargement API).
+- [ ] Corriger `dashboard/src/pages/producteur/ProduitsProducteur.jsx`:
+  - [ ] Supprimer le code invalide (ex: `as` qui casse le build).
+  - [ ] Réparer la logique `loadData()` (il ne doit pas `setProduits([])` à la fin).
+  - [ ] S’assurer que l’URL API / structure de réponse correspond au backend.
+- [ ] Vérifier le rendu sur la route `/producteur/produits`.
+- [ ] Vérifier si d’autres pages producteur ont le même pattern d’erreur.
 
